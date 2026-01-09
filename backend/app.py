@@ -3,12 +3,13 @@ AWS Decision Referee Flask Application
 Main application entry point with REST API endpoints for decision processing.
 """
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory, send_file
 from flask_cors import CORS
 from dataclasses import asdict
 import logging
 import uuid
 import time
+import os
 from typing import Dict, Any
 from functools import wraps
 
@@ -126,6 +127,60 @@ def handle_api_errors(f):
                 }
             }), 500
     return decorated_function
+
+# Serve frontend files
+@app.route('/')
+def serve_frontend():
+    """Serve the main frontend application."""
+    try:
+        frontend_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'frontend')
+        return send_from_directory(frontend_path, 'index.html')
+    except Exception as e:
+        logger.error(f"Error serving frontend: {str(e)}")
+        return jsonify({
+            'error': 'Frontend not available',
+            'message': 'Could not load the web interface',
+            'api_endpoints': {
+                'health': '/api/health',
+                'analyze': '/api/analyze',
+                'domains': '/api/domains'
+            }
+        }), 404
+
+@app.route('/<path:filename>')
+def serve_static_files(filename):
+    """Serve static frontend files (CSS, JS, images)."""
+    try:
+        frontend_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'frontend')
+        return send_from_directory(frontend_path, filename)
+    except Exception as e:
+        logger.error(f"Error serving static file {filename}: {str(e)}")
+        return jsonify({'error': 'File not found'}), 404
+
+@app.route('/', methods=['GET'])
+def home():
+    """Root endpoint - API information page."""
+    return jsonify({
+        'service': 'AWS Decision Referee API',
+        'version': '1.0.0',
+        'status': 'running',
+        'endpoints': {
+            'health': '/api/health',
+            'analyze': '/api/analyze (POST)',
+            'domains': '/api/domains',
+            'metrics': '/api/metrics',
+            'validate': '/api/validate (POST)',
+            'field_values': '/api/fields/{field_name}/values'
+        },
+        'documentation': 'Send POST requests to /api/analyze with your AWS decision requirements',
+        'example_request': {
+            'domain': 'compute',
+            'requirements': {
+                'scalability': 'high',
+                'cost_sensitivity': 'medium'
+            }
+        }
+    })
 
 @app.route('/api/health', methods=['GET'])
 @handle_api_errors

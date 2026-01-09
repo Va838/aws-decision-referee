@@ -2,10 +2,12 @@ services:
   - type: web
     name: aws-decision-referee
     env: python
+    region: oregon  # Free tier available region
+    plan: free      # Explicitly set free tier
     buildCommand: "pip install -r backend/requirements.txt"
-    startCommand: "cd backend && python app.py"
+    startCommand: "cd backend && gunicorn --bind 0.0.0.0:$PORT app:app"
     envVars:
       - key: FLASK_ENV
         value: production
-      - key: PORT
-        value: 5000
+      - key: PYTHONPATH
+        value: /opt/render/project/src/backend
